@@ -119,3 +119,4 @@ label{display:grid;gap:6px}.vh{position:absolute;width:1px;height:1px;min-height
 [id]{scroll-margin-top:12px}
 @media(max-width:760px){nav a{padding-inline:8px}}
 .band .quest li,.band .tasks li,.band .study li{max-width:none}.sheet .checks{padding:0}.trap{max-width:760px}
+.band.tasks ul:not([class]){padding:0;margin-top:8px}.tasks li button{gap:14px}.tasks li button span:last-child{flex:none}
