@@ -120,3 +120,6 @@ label{display:grid;gap:6px}.vh{position:absolute;width:1px;height:1px;min-height
 @media(max-width:760px){nav a{padding-inline:8px}}
 .band .quest li,.band .tasks li,.band .study li{max-width:none}.sheet .checks{padding:0}.trap{max-width:760px}
 .band.tasks ul:not([class]){padding:0;margin-top:8px}.tasks li button{gap:14px}.tasks li button span:last-child{flex:none}
+.late1 .tick,.late2 .tick{border-color:var(--bad);color:var(--bad);font-weight:700}.late2 .tick{background:var(--bad);color:var(--bg)}
+.track-link{color:inherit;font-weight:700}
+.soft .track{background:var(--line)}
