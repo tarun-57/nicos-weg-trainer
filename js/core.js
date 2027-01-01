@@ -58,21 +58,39 @@ function result(id, score) { (S.main.res[id] ||= []).push([Date.now(), +score.to
 function stats() { const k = streak(); $('#stats').innerHTML = `<span title="Days in a row">${k.s} day${k.s === 1 ? '' : 's'}</span><span title="Points">${totalXP().toLocaleString('en-GB')} pts</span>`; }
 let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2600); }
 
-// ---- audio: Piper voices recorded in advance, one MP3 per chapter
+// ---- audio: Supertonic voices recorded in advance, one MP3 per chapter
 let AC, IDX, cur; const bufs = new Map();
 const ctx = () => { AC ||= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); return AC; };
 async function pack(p) {
-  IDX ||= fetch('audio/index.json').then(r => { if (!r.ok) throw Error('index'); return r.json(); }).catch(e => { IDX = null; throw e; });
-  if (!bufs.has(p)) { bufs.set(p, fetch(`audio/${p}.mp3`).then(r => { if (!r.ok) throw Error(p); return r.arrayBuffer(); }).then(b => ctx().decodeAudioData(b)).catch(e => { bufs.delete(p); throw e; })); if (bufs.size > 5) bufs.delete(bufs.keys().next().value); }
+  IDX ||= fetch('audio/index.json?v=2').then(r => { if (!r.ok) throw Error('index'); return r.json(); }).catch(e => { IDX = null; throw e; });
+  if (!bufs.has(p)) { bufs.set(p, fetch(`audio/${p}.mp3?v=2`).then(r => { if (!r.ok) throw Error(p); return r.arrayBuffer(); }).then(b => ctx().decodeAudioData(b)).catch(e => { bufs.delete(p); throw e; })); if (bufs.size > 5) bufs.delete(bufs.keys().next().value); }
   return [await bufs.get(p), (await IDX)[p]];
 }
 function hush() { const c = cur; cur = null; try { c?.src.stop(); } catch {} c?.end(false); }
+// Slower or faster at the same pitch: short overlapping pieces, each shifted to where the wave fits best (WSOLA).
+function stretch(x, sr, rate) {
+  const W = Math.round(sr * .04) & ~1, H = W >> 1, D = Math.round(sr * .01), n = Math.ceil(x.length / rate / H), out = new Float32Array((n + 1) * H + W), win = Float32Array.from({ length: W }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / W));
+  let p = 0; for (let i = 0; i < W; i++) out[i] += (x[i] || 0) * (i < H ? 1 : win[i]);
+  for (let k = 1; k < n; k++) {
+    const t = Math.round(k * H * rate); let best = -Infinity, at = t;
+    for (let d = -D; d <= D; d += 3) { const q = t + d; if (q < 0) continue; let c = 0; for (let i = 0; i < H; i += 5) c += (x[p + H + i] || 0) * (x[q + i] || 0); if (c > best) { best = c; at = q; } }
+    for (let i = 0; i < W; i++) out[k * H + i] += (x[at + i] || 0) * win[i]; p = at;
+  }
+  return out.subarray(0, Math.ceil(x.length / rate));
+}
+function cut(buf, from, len, rate) {
+  const sr = buf.sampleRate, x = buf.getChannelData(0).subarray(Math.round(from * sr), Math.round((from + len) * sr)), y = rate === 1 ? x : stretch(x, sr, rate), b = AC.createBuffer(1, Math.max(1, y.length), sr); b.getChannelData(0).set(y); return b;
+}
+let slowNext = false, tapped = ['', 0];                    // tapping the same speaker button twice plays it slower
+function tap(k) { slowNext = tapped[0] === k && Date.now() - tapped[1] < 8000; tapped = slowNext ? ['', 0] : [k, Date.now()]; }
 async function play(p, a, b = a) {                         // plays clips a..b of a pack; resolves true when finished
+  const rate = (S.main?.rate || 1) * (slowNext ? .75 : 1); slowNext = false;
   hush(); ctx(); const me = cur = { end() {}, src: { stop() {} } };
   try {
     const [buf, ix] = await pack(p); if (cur !== me) return false;
     const from = Math.max(0, ix[a][0] - .02), len = ix[b][0] + ix[b][1] - from + .12;
-    return await new Promise(res => { me.end = res; me.src = AC.createBufferSource(); me.src.buffer = buf; me.src.connect(AC.destination); me.src.onended = () => { if (cur === me) cur = null; res(true); }; me.src.start(0, from, len); });
+    const piece = cut(buf, from, len, rate);
+    return await new Promise(res => { me.end = res; me.src = AC.createBufferSource(); me.src.buffer = piece; me.src.connect(AC.destination); me.src.onended = () => { if (cur === me) cur = null; res(true); }; me.src.start(); });
   } catch (e) { console.warn('audio', e); toast('The audio could not be played.'); return false; }
 }
 const sayWord = w => play(w.ch, 2 * w.i), sayEx = w => play(w.ch, 2 * w.i + 1);

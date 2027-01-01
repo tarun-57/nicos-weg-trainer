@@ -12,7 +12,7 @@ German revision that follows the chapters of DW's Nicos Weg A1 and A2 and builds
 2. Serve the folder with GitHub Pages.
 
 ## Code map
-`data/` content (append words at the end of a chapter, never insert: saved progress and audio use positions), `js/coach.js` diagnosis and weak spots, `js/steps.js` levels and text checks, `js/ready.js` readiness per level and the on-track check, `js/cloud.js` sign-in and sync, `tools/` voice recording.
+`data/` content (append words at the end of a chapter, never insert: saved progress and audio use positions), `js/coach.js` diagnosis and weak spots, `js/sentences.js` whole-sentence writing and its marking, `js/steps.js` levels and text checks, `js/ready.js` readiness per level and the on-track check, `js/cloud.js` sign-in and sync, `tools/` voice recording.
 
 ## Credits
-Original study content, not connected with DW or the Goethe-Institut. Voices: Thorsten and Kerstin (Piper, CC0).
+Original study content, not connected with DW or the Goethe-Institut. Voices: computer-generated with [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone (OpenRAIL-M).

@@ -5,6 +5,7 @@ const core = w => w.de.replace(/^(der|die|das|sich) /, '');
 const others = (w, f, n = 3) => { const v = f(w), seen = new Set([v]), out = []; for (const o of shuffle([...CH_BY[w.ch].words, ...shuffle(CHAPTERS).slice(0, 2).flatMap(c => c.words)])) { const x = f(o); if (!seen.has(x)) { seen.add(x); out.push(x); if (out.length === n) break; } } return out; };
 
 function question(it, lvl, want) {
+  if (it.sent) return sentQ(it);
   if (it.q) return { it, kind: 'type', ask: it.follow ? 'Check it stuck' : TOPIC[it.skill].title, big: it.q.replace('___', '_____'), hint: it.hint, ans: it.a.split('/'), full: it.q.replace('___', it.a.split('/')[0]).replace(/ \([^)]*\)/g, ''), strict: true };
   const w = it, noun = artOf(w), kinds = [];
   if (lvl <= 0) kinds.push('mean');
@@ -27,6 +28,7 @@ function gap(w) { const c = core(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), r = 
 
 function mark(q, given) {                                  // 2 right, 1 right with a small slip, 0 wrong
   if (q.kind === 'pick') return given === q.ans[0] ? 2 : 0;
+  if (q.sent) return markSent(q, given);
   const g = plain(given); let best = 0;
   for (const a of q.ans) {
     const p = plain(a); if (g === p) return 2;
@@ -67,12 +69,12 @@ function next() {
   hush();
   if (!R.queue.length || (R.lives !== undefined && R.lives <= 0)) return endSession();
   const it = R.queue.shift(), c = cardOf(it), seen = c && c[2];
-  if (!it.q && !seen && !R.boss && !R.kind && !R.shown.has(it.id)) { R.shown.add(it.id); R.queue.splice(Math.min(4, R.queue.length), 0, it); R.q = { it, kind: 'learn' }; }
+  if (!it.q && !it.sent && !seen && !R.boss && !R.kind && !R.shown.has(it.id)) { R.shown.add(it.id); R.queue.splice(Math.min(4, R.queue.length), 0, it); R.q = { it, kind: 'learn' }; }
   else R.q = question(it, R.boss ? 2 : (c?.[0] ?? 0), R.kind || R.kindOf?.[it.id]);
   R.given = ''; R.state = 'ask'; R.order = []; drawSession();
   if (R.q.auto) sayQ(); else if (R.q.kind === 'learn') sayWord(it);
 }
-const sayQ = () => R.q.voice === 'x' ? sayEx(R.q.it) : sayWord(R.q.it);
+const sayQ = () => R.q.sent ? saySent(R.q.it) : R.q.voice === 'x' ? sayEx(R.q.it) : sayWord(R.q.it);
 const keysRow = '<div class="row keys">' + ['ä', 'ö', 'ü', 'ß'].map(k => `<button type="button" data-act="key" data-arg="${k}">${k}</button>`).join('') + '</div>';
 function drawSession() {
   const q = R.q, w = q.it; let body;
@@ -82,7 +84,7 @@ function drawSession() {
     const locked = R.state !== 'ask';
     body = `<p class="ask">${esc(q.ask)}</p>${q.big ? `<div class="row"><span class="big">${esc(q.big)}</span>${q.voice ? sayBtn('sayq', '', 'Play') : ''}</div>` : ''}${q.hint ? `<p>${esc(q.hint)}</p>` : ''}${q.voice && !q.big ? `<div class="row"><button class="sec" data-act="sayq">${SPK.replace('<svg', '<svg width="22" height="22"')} Play again</button></div>` : ''}`;
     if (q.kind === 'pick') body += `<div class="opts ${q.cls || ''}">${q.opts.map((o, i) => `<button class="opt ${locked ? o === q.ans[0] ? 'right' : o === R.given ? 'wrong' : '' : ''}" data-act="pick" data-arg="${i}" ${locked ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>`;
-    if (q.kind === 'type') body += `<form data-form="answer" class="stack"><input id="answer" lang="de" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer" value="${esc(R.given)}" ${locked ? 'readonly' : ''}>${locked ? '' : keysRow + '<div class="row"><button>Check</button><button type="button" class="text" data-act="giveup">I don\'t know</button></div>'}</form>`;
+    if (q.kind === 'type') body += `<form data-form="answer" class="stack">${q.sent ? `<textarea id="answer" class="one" rows="2" lang="de" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your sentence" ${locked ? 'readonly' : ''}>${esc(R.given)}</textarea>` : `<input id="answer" lang="de" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer" value="${esc(R.given)}" ${locked ? 'readonly' : ''}>`}${locked ? '' : keysRow + '<div class="row"><button>Check</button><button type="button" class="text" data-act="giveup">I don\'t know</button></div>'}</form>`;
     if (q.kind === 'order') body += `<div class="row tiles">${R.order.map((t, i) => `<button class="opt slim" data-act="untile" data-arg="${i}" ${locked ? 'disabled' : ''}>${esc(q.tiles[t])}</button>`).join('')}</div><div class="row">${q.tiles.map((t, i) => R.order.includes(i) ? '' : `<button class="opt slim" data-act="tile" data-arg="${i}">${esc(t)}</button>`).join('')}</div>${locked ? '' : `<div><button data-act="checkorder" ${R.order.length < q.tiles.length ? 'disabled' : ''}>Check</button></div>`}`;
     if (locked) body += feedback();
   }
@@ -97,16 +99,17 @@ function answer(given) {
   R.undo = { srs: JSON.stringify(S.srs[q.it.ch]?.[q.it.k] ?? null), sk: JSON.stringify(S.main.sk[q.it.skill] ?? null), log: S.main.log.length, combo: R.combo, queue: [...R.queue], total: R.total };
   noteSkill(q.it.skill, m > 0, m === 0 && /spelling|umlaut/.test(R.d.type)); if (R.d) noteMistake(q, R.d, given);
   settle(m > 0); ding(m > 0, R.combo); drawSession();
-  if (q.it.ex && q.kind !== 'pick' || q.cls || q.kind === 'pick' && q.big.includes('_')) sayEx(q.it).catch?.(() => {});
+  if (q.sent) saySent(q.it).catch?.(() => {}); else if (q.it.ex && q.kind !== 'pick' || q.cls || q.kind === 'pick' && q.big.includes('_')) sayEx(q.it).catch?.(() => {});
 }
 function settle(ok) {
-  const q = R.q; let p = q.it.gen || R.light ? (day().n++, 5) : grade(q.it, ok);
+  const q = R.q; let p = q.it.gen || R.light ? (day().n++, q.it.sent ? 10 : 5) : grade(q.it, ok);
+  if (q.it.sent && !q.it.w) (S.main.sent ||= {})[q.it.id] = [Date.now(), ok ? 0 : 1];
   if (ok) { R.combo++; R.best = Math.max(R.best, R.combo); p += Math.min(5, R.combo >> 1); R.right++; R.done++; R.pts += p; R.last = p; addXP(p); }
-  else { R.combo = 0; if (R.lives !== undefined) { R.lives--; R.done++; } else { R.done += q.it.gen ? 1 : 0; if (!q.it.gen) R.queue.splice(Math.min(5, R.queue.length), 0, q.it);
+  else { R.combo = 0; if (R.lives !== undefined) { R.lives--; R.done++; } else { R.done += q.it.gen && !q.it.sent ? 1 : 0; if (!q.it.gen || q.it.sent) R.queue.splice(Math.min(5, R.queue.length), 0, q.it);
       const f = q.it.q && !q.it.follow && similar(q.it.skill, new Set([q.it.q, ...R.queue.map(i => i.q)])); if (f) { R.queue.unshift({ ...f, follow: 1, gen: 1, id: 'gen' }); R.total++; } } }
 }
 function override() {                                      // "my answer was right": put everything back and count it as correct
-  const q = R.q, u = R.undo, it = q.it; if (R.lives !== undefined) R.lives++; if (R.lives !== undefined || it.gen) R.done--; R.queue = u.queue; R.total = u.total;
+  const q = R.q, u = R.undo, it = q.it; if (R.lives !== undefined) R.lives++; if (R.lives !== undefined || it.gen && !it.sent) R.done--; R.queue = u.queue; R.total = u.total;
   if (!it.gen && !R.light) { const old = JSON.parse(u.srs); if (old) S.srs[it.ch][it.k] = old; else delete S.srs[it.ch][it.k]; } const sk = JSON.parse(u.sk); if (it.skill) { if (sk) S.main.sk[it.skill] = sk; else delete S.main.sk[it.skill]; noteSkill(it.skill, true); } S.main.log.pop();
   day().n--; R.combo = u.combo; settle(true); next();
 }
@@ -115,10 +118,10 @@ function feedback() {
   const q = R.q, w = q.it, ok = R.mark > 0, right = q.full || q.ans[0], d = R.d, t = d?.topic && TOPIC[d.topic];
   const head = `<strong class="${ok ? 'pop' : ''}">${R.mark === 2 ? `Richtig! +${R.last}` : ok ? `Almost! +${R.last}` : 'Not quite'}</strong>`;
   const say = R.say || R.kind ? '<p>Now say it aloud.</p>' : '';
-  const info = w.q ? '' : `<p><b lang="de">${esc(w.de)}</b> = ${esc(w.en)}<br><span lang="de">${esc(w.ex)}</span> <span class="small">${esc(w.exEn)}</span></p>`;
-  const read = d ? `<div class="row">${t ? `<button class="sec" data-act="topic" data-arg="${t.id}">Read more: ${chName(t.ch)}, ${esc(t.title)}</button>` : ''}${!w.q ? `<button class="sec" data-act="wordcard" data-arg="${w.id}">Study this word</button>` : ''}</div>` : '';
-  return `<div class="fb ${ok ? '' : 'no'}" role="status">${head}${d ? `<p class="big2" lang="de">${esc(right)}</p><p><b>${esc(d.lead)}</b></p>${d.points.length ? `<ul class="why">${d.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}` : w.why ? `<p class="small">${esc(w.why)}</p>` : ''}${info}${say}${read}
-  <div class="row"><button data-act="next" id="cont">Continue</button>${!ok && q.kind !== 'pick' && R.given ? '<button class="text" data-act="override">My answer was also right</button>' : ''}</div></div>`;
+  const info = w.q || w.sent ? w.w && ok ? `<p class="small">${esc(w.w.exEn)}</p>` : '' : `<p><b lang="de">${esc(w.de)}</b> = ${esc(w.en)}<br><span lang="de">${esc(w.ex)}</span> <span class="small">${esc(w.exEn)}</span></p>`;
+  const read = d ? `<div class="row">${t ? `<button class="sec" data-act="topic" data-arg="${t.id}">Read more: ${chName(t.ch)}, ${esc(t.title)}</button>` : ''}${!w.q && !w.sent ? `<button class="sec" data-act="wordcard" data-arg="${w.id}">Study this word</button>` : ''}</div>` : '';
+  return `<div class="fb ${ok ? '' : 'no'}" role="status">${head}${d ? `${d.diff || ''}${d.diff ? '<p class="small">Correct</p>' : ''}<p class="big2" lang="de">${d.rightHtml || esc(right)}</p><p><b>${esc(d.lead)}</b></p>${d.points.length ? `<ul class="why">${d.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}` : w.why ? `<p class="small">${esc(w.why)}</p>` : ''}${w.sent && d && w.w ? `<p class="small">${esc(w.w.exEn)}</p>` : ''}${info}${say}${read}
+  <div class="row"><button data-act="next" id="cont">Continue</button>${!ok && q.kind !== 'pick' && R.given ? '<button class="text" data-act="override">My ' + (q.sent ? 'sentence' : 'answer') + ' was also right</button>' : ''}</div></div>`;
 }
 function endSession() {
   const r = R; R = null; let extra = '';
@@ -129,7 +132,7 @@ function endSession() {
   }
   r.onEnd?.(r); save(); flush(); document.body.classList.remove('busy');
   const left = due().length;
-  $('#app').innerHTML = `<section class="stage"><h1>${r.boss && r.lives <= 0 ? 'So close' : 'Geschafft!'}</h1>${extra}<div class="stack"><p class="big">+${r.pts} points</p><p>${r.right} correct out of ${r.asked}. Best run: ${r.best} in a row.</p>${recap(r)}<p class="small">${left ? `${left} item${left === 1 ? ' is' : 's are'} still due.` : 'Nothing else is due. That is enough review for now.'}</p><div class="row"><a class="btn" href="#today" data-act="home">Back to today</a>${left || fresh().length ? '<button class="sec" data-act="review">Another round</button>' : ''}</div></div></section>`;
+  $('#app').innerHTML = `<section class="stage"><h1>${r.boss && r.lives <= 0 ? 'So close' : 'Geschafft!'}</h1>${extra}<div class="stack"><p class="big">+${r.pts} points</p><p>${r.right} correct out of ${r.asked}. Best run: ${r.best} in a row.</p>${recap(r)}<p class="small">${left ? `${left} item${left === 1 ? ' is' : 's are'} still due.` : 'Nothing else is due. That is enough review for now.'}</p><div class="row"><a class="btn" href="#today" data-act="home">Back to today</a>${r.sent ? `<button class="sec" data-act="sent" data-arg="${r.sent}">More sentences</button>` : left || fresh().length ? '<button class="sec" data-act="review">Another round</button>' : ''}</div></div></section>`;
   stats();
 }
 function recap(r) {                                        // the end of a session names the pattern, not just the score

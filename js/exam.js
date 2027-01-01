@@ -7,7 +7,7 @@ const claudeAsk = () => sampleP || Promise.resolve(null);      // no Claude on t
 const askErr = e => e?.code === 'not_granted' ? 'Claude is switched off for this page, so compare your text with the model answer.' : e?.code === 'rate_limited' ? 'Claude is busy or you have reached a usage limit. Wait a little and try again.' : 'Claude could not answer. Your text is still here, so try again.';
 const tell = (title, html) => { $('#app').innerHTML = `<section class="stage" aria-label="${esc(title)}"><div class="row between"><button class="text" data-act="quit">Stop</button><span class="timer" id="timer"></span></div>${html}</section>`; document.body.classList.add('busy'); scrollTo(0, 0); };
 function clock(min, onEnd) { clearInterval(tick); const end = Date.now() + min * 6e4; const f = () => { const s = Math.max(0, Math.round((end - Date.now()) / 1000)), e = $('#timer'); if (!e) return clearInterval(tick); e.textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; e.classList.toggle('low', s < 60); if (!s) { clearInterval(tick); onEnd?.(); } }; f(); tick = setInterval(f, 500); }
-const TITLE = id => STEP_BY[id] ? STEP_BY[id].title : id.startsWith('b-') ? 'Build and say: ' + CH_BY[id.slice(2)].de : id === 's1' ? 'Speaking 1: personal questions' : id === 'mock' ? 'Full mock exam' : id === 'boss-a1' ? 'A1 checkpoint' : SETS[id] ? `${id[0] === 'l' ? 'Reading' : 'Listening'} ${SETS[id].part}: ${SETS[id].title}` : WRITE[id] ? `Writing ${WRITE[id].part}: ${WRITE[id].title}` : TALK[id] ? `Speaking 2: ${TALK[id].q}` : PLAN[id] ? 'Speaking 3: plan something together' : id;
+const TITLE = id => STEP_BY[id] ? STEP_BY[id].title : id.startsWith('b-') ? 'Build and say: ' + CH_BY[id.slice(2)].de : id === 's1' ? 'Speaking 1: personal questions' : id === 'mock' ? 'Full mock exam' : id === 'boss-a1' ? 'A1 checkpoint' : id === 'x-sent' ? 'Sentence writing' : SETS[id] ? `${SETS[id].audio ? 'Listening' : 'Reading'} ${SETS[id].part}: ${SETS[id].title}${id[0] === 'x' ? ' (short)' : ''}` : WRITE[id] ? `Writing ${WRITE[id].part}: ${WRITE[id].title}` : TALK[id] ? `Speaking 2: ${TALK[id].q}` : PLAN[id] ? 'Speaking 3: plan something together' : id;
 const best = id => { const r = S.main.res[id]; return r ? Math.max(...r.map(x => x[1])) : null; };
 
 function startTask(id) {
@@ -54,6 +54,7 @@ const limits = w => w.part === 1 ? [20, 30] : [30, 40];
 function drawWrite() {
   const w = WRITE[X.ids[X.i]], [a, b] = limits(w), end = $('#timer')?.textContent; X.fb = null;
   const stage = `<div class="stack"><h2>${esc(w.title)}</h2><p lang="de">${esc(w.sit)}</p><div class="sheet" lang="de"><ul>${w.pts.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div><p class="small">Write ${a}–${b} words and cover all three points. ${w.part === 1 ? 'This is a message to a friend: use du.' : 'This is semi-formal: use Sie, a greeting and a closing.'}</p>
+  ${X.mock ? '' : coachBox(w)}
   <textarea id="text" lang="de" spellcheck="false" autocorrect="off" aria-label="Your text">${esc(draft.get(w.id))}</textarea>${keysRow}<div class="row between"><b id="wc"></b><button data-act="handin">Hand in</button></div>
   ${X.mock ? '' : `<details><summary>Useful phrases</summary>${phrases()}</details>`}</div>`;
   if (X.i || X.tries[w.id]) { $('.stage > :last-child').outerHTML = stage; scrollTo(0, 0); } else tell('Writing', stage);

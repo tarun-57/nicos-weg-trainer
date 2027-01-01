@@ -123,3 +123,7 @@ label{display:grid;gap:6px}.vh{position:absolute;width:1px;height:1px;min-height
 .late1 .tick,.late2 .tick{border-color:var(--bad);color:var(--bad);font-weight:700}.late2 .tick{background:var(--bad);color:var(--bg)}
 .track-link{color:inherit;font-weight:700}
 .soft .track{background:var(--line)}
+
+textarea.one{min-height:78px;resize:none}
+mark{background:var(--sign);color:var(--signink);border-radius:4px;padding:0 4px}
+#coach label{display:grid;gap:4px}

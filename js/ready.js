@@ -4,7 +4,7 @@ const planOf = ch => EXAM.days.findIndex(d => d.ch.includes(ch)) + 1;
 const LEVEL = { a1: CHAPTERS.filter(c => c.id.startsWith('a1')), a2: CHAPTERS.filter(c => c.id.startsWith('a2')) };
 const SECTIONS = [['l', 'Lesen'], ['h', 'Hören'], ['w', 'Schreiben'], ['s', 'Sprechen']];
 const A1TASKS = Object.values(STEP_BY).filter(s => s.need <= LEVEL.a1.length).map(s => s.id);
-const EXAMTASKS = Object.keys(NEED).filter(k => k !== 'mock' && !k.startsWith('boss'));
+const EXAMTASKS = Object.keys(NEED).filter(k => k !== 'mock' && !/^(boss|x)/.test(k));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function memory(list) {                                    // learned counts half, remembered over several days counts fully
   const lv = list.map(i => cardOf(i)?.[0] || 0), kept = lv.filter(x => x >= 3).length, learning = lv.filter(x => x > 0).length - kept;

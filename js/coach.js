@@ -43,6 +43,7 @@ function pluralWhy(w) {
 // ---- what went wrong? Returns { type, lead, points, topic }
 const TYPE = { gender: ['Gender', 'the gender of the noun'], case: ['Subject or object', 'the right form for the job in the sentence'], ending: ['Verb ending', 'the ending for the person'], tense: ['Tense', 'present, past or polite form'], verb: ['Wrong verb', 'choosing the verb'], order: ['Word order', 'the position of the words'], spelling: ['Spelling', 'small spelling slips'], umlaut: ['Umlauts', 'the dots on ä, ö, ü, and ß'], meaning: ['Meaning', 'what the word means'], plural: ['Plural', 'the plural form'], article: ['Missing article', 'forgetting der, die or das'], word: ['Wrong word', 'choosing the word'], blank: ['Did not know', 'not knowing the answer yet'] };
 function diagnose(q, given) {
+  if (q.sent) return diagnoseSent(q, given || '');
   const it = q.it, right = q.ans[0], g = (given || '').trim(), out = (type, lead, points = [], topic) => ({ type, lead, points: points.filter(Boolean), topic: topic || (it.q ? it.skill : /gender|article/.test(type) ? 'genus' : type === 'plural' ? 'plural' : '') });
   if (it.q) {
     const done = (type, lead, ...pts) => out(type, lead, [it.why, ...pts]);
@@ -84,7 +85,7 @@ function diagnose(q, given) {
 }
 // ---- remembering results
 function noteSkill(k, ok, soft) { if (!k || soft) return; const s = S.main.sk[k] ||= [0, 0, '']; s[0]++; if (!ok) s[1]++; s[2] = (s[2] + (ok ? 1 : 0)).slice(-12); }
-function noteMistake(q, d, given) { S.main.log.push([Date.now(), q.it.gen ? 'gen' : q.it.id, d.type, q.it.skill || '', String(given || '').slice(0, 60), String(q.ans[0]).slice(0, 60)]); S.main.log = S.main.log.slice(-LOGMAX); }
+function noteMistake(q, d, given) { S.main.log.push([Date.now(), q.it.gen ? 'gen' : q.it.id, d.type, q.it.skill || '', String(given || '').slice(0, 110), String(d.right || q.ans[0]).slice(0, 110)]); S.main.log = S.main.log.slice(-LOGMAX); }
 
 // ---- similar questions, made on the spot from words the learner already has
 const CON = 'Handy Pass Ausweis Tasche Formular Kaffee Tee Saft Salat Pizza Bier Auto Buch Schlüssel Brille Stift Koffer Uhr Computer Schirm Zimmer Wohnung Tisch Stuhl Bett Sofa Schrank Lampe Termin Kalender Fahrrad Fahrkarte Apfel Ei Brot Kuchen Kartoffel Flasche Dose Tomate Rezept Hose Hemd Pullover Kleid Rock Jacke Mantel Mütze Karte Tablette Bleistift Schere Tasse Drucker Zettel Geldbörse'.split(' ');
